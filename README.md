@@ -86,4 +86,6 @@ Open **http://localhost:5173** in your browser.
 
 ## Deploying to Vercel
 
-Because `vercel.json` is already configured at the repository root, import the GitHub repository in **Vercel** and click **Deploy** directly.
+1. Import this repository in **Vercel**.
+2. Set **Root Directory** to **`client`** (Framework: `Vite`, Build Command: `npm run build`, Output Directory: `dist`).
+3. Click **Deploy**.
