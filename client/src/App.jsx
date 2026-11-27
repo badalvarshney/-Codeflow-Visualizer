@@ -55,22 +55,8 @@ export default function App() {
     };
   }, []);
 
-  // Load shared snippet from ?snippet=... or #share=...
+  // Load shared snippet from #share=...
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const snippetId = params.get('snippet');
-    if (snippetId) {
-      fetch(`/api/snippets/${snippetId}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data?.ok && data.snippet) {
-            dispatch(loadSharedSnippet(data.snippet));
-          }
-        })
-        .catch(() => {});
-      return;
-    }
-
     if (window.location.hash.startsWith('#share=')) {
       try {
         const b64 = window.location.hash.slice('#share='.length);

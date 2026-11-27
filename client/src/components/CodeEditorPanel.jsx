@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import { Button, Tooltip, message } from 'antd';
 import {
@@ -10,7 +10,6 @@ import {
   Minimize2,
   Wand2,
   FolderOpen,
-  ShieldCheck,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -53,7 +52,6 @@ export default function CodeEditorPanel({ tech, theme, onOpenExamples }) {
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
   const decorationsRef = useRef([]);
-  const [sandboxRunning, setSandboxRunning] = useState(false);
 
   const currentStep = steps[currentStepIndex] || null;
   const activeLine = currentStep?.line || null;
@@ -137,28 +135,6 @@ export default function CodeEditorPanel({ tech, theme, onOpenExamples }) {
     message.success('Saved snippet to local library');
   };
 
-  const handleSandboxVerify = async () => {
-    setSandboxRunning(true);
-    try {
-      const res = await fetch('/api/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: 'javascript', code }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        const out = data.logs?.map((l) => l.message).join(' | ') || 'No stdout';
-        message.success(`Node Worker Sandbox verified (${data.durationMs}ms): ${out}`, 4);
-      } else {
-        message.warning(`Sandbox reported ${data.error?.name}: ${data.error?.message}`, 4);
-      }
-    } catch {
-      message.info('Backend sandbox server unavailable — client AST tracer remains active.');
-    } finally {
-      setSandboxRunning(false);
-    }
-  };
-
   return (
     <div
       className={`rounded-xl border flex flex-col overflow-hidden ${
@@ -216,18 +192,6 @@ export default function CodeEditorPanel({ tech, theme, onOpenExamples }) {
 
           <span className="w-px h-4 mx-0.5 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
 
-          {tech.id === 'javascript' && (
-            <Tooltip title="Verify in isolated server Node Worker sandbox">
-              <Button
-                size="small"
-                loading={sandboxRunning}
-                icon={<ShieldCheck size={13} />}
-                onClick={handleSandboxVerify}
-              >
-                <span className="hidden xl:inline text-[11px]">Sandbox</span>
-              </Button>
-            </Tooltip>
-          )}
           <Tooltip title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Editor'}>
             <Button
               size="small"

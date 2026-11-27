@@ -204,29 +204,16 @@ export function ShareModal({ open, onClose }) {
   const { techId, code } = useSelector((s) => s.visualizer);
   const [title, setTitle] = useState('');
   const [shareUrl, setShareUrl] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  const generateLink = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/snippets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ techId, code, title: title || `${techId} snippet` }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const url = `${window.location.origin}/?snippet=${data.snippet.id}`;
-        setShareUrl(url);
-        setLoading(false);
-        return;
-      }
-    } catch {
-      // Fallback to portable URL hash if backend isn't running
-    }
-    const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ techId, code }))));
+  const generateLink = () => {
+    const payload = btoa(
+      unescape(
+        encodeURIComponent(
+          JSON.stringify({ techId, code, title: title || `${techId} snippet` })
+        )
+      )
+    );
     setShareUrl(`${window.location.origin}/#share=${payload}`);
-    setLoading(false);
   };
 
   const handleCopy = async () => {
@@ -259,7 +246,7 @@ export function ShareModal({ open, onClose }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <Button type="primary" loading={loading} onClick={generateLink} block>
+        <Button type="primary" onClick={generateLink} block>
           Create Shareable Link
         </Button>
 
