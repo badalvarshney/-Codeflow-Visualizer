@@ -45,7 +45,7 @@ export function analyzeCodeFile({ filename = 'editor-code', code = '', techId = 
   const functions = [];
   const classes = [];
 
-  const importRe = /^\s*import\s+.*?\s+from\s+['"]([^'"]+)['"]/gm;
+  const importRe = /^\s*import\s+[\s\S]*?\s+from\s+['"]([^'"]+)['"]/gm;
   let m;
   while ((m = importRe.exec(code)) !== null) imports.push(m[1]);
 

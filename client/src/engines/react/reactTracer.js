@@ -5,10 +5,13 @@ import * as acorn from 'acorn';
  * JSX syntax can be parsed by Acorn and traced step-by-step without Babel.
  */
 function preprocessReactSource(source) {
+  // Strip multi-line and single-line import statements while preserving line numbers
   let code = source
-    .replace(/^\s*import\s+.*?;\s*$/gm, '')
+    .replace(/^\s*import\s+(?:[\s\S]*?\s+from\s+)?['"][^'"]+['"]\s*;?/gm, (m) => m.replace(/[^\n]/g, ''))
     .replace(/^\s*export\s+default\s+/gm, '')
-    .replace(/^\s*export\s+/gm, '');
+    .replace(/^\s*export\s+/gm, '')
+    .replace(/<>/g, '<Fragment>')
+    .replace(/<\/>/g, '</Fragment>');
 
   function parseJsxProps(raw) {
     if (!raw || !raw.trim()) return '{}';
@@ -17,13 +20,18 @@ function preprocessReactSource(source) {
     while (i < raw.length) {
       while (i < raw.length && /\s/.test(raw[i])) i++;
       if (i >= raw.length) break;
+      if (raw.slice(i, i + 3) === '...') {
+        i += 3;
+        continue;
+      }
       const nameStart = i;
-      while (i < raw.length && /[A-Za-z0-9_]/.test(raw[i])) i++;
+      while (i < raw.length && /[A-Za-z0-9_-]/.test(raw[i])) i++;
       const key = raw.slice(nameStart, i);
       if (!key) { i++; continue; }
+      const propKey = key.includes('-') ? JSON.stringify(key) : key;
       while (i < raw.length && /\s/.test(raw[i])) i++;
       if (raw[i] !== '=') {
-        entries.push(`${key}: true`);
+        entries.push(`${propKey}: true`);
         continue;
       }
       i++; // skip '='
@@ -32,18 +40,27 @@ function preprocessReactSource(source) {
         const q = raw[i++];
         const s = i;
         while (i < raw.length && raw[i] !== q) i++;
-        entries.push(`${key}: ${JSON.stringify(raw.slice(s, i))}`);
+        entries.push(`${propKey}: ${JSON.stringify(raw.slice(s, i))}`);
         i++;
       } else if (raw[i] === '{') {
         i++;
         let depth = 1;
+        let q = null;
         const s = i;
         while (i < raw.length && depth > 0) {
-          if (raw[i] === '{') depth++;
-          else if (raw[i] === '}') depth--;
+          const ch = raw[i];
+          if (q) {
+            if (ch === q && raw[i - 1] !== '\\') q = null;
+          } else if (ch === '"' || ch === "'" || ch === '`') {
+            q = ch;
+          } else if (ch === '{') {
+            depth++;
+          } else if (ch === '}') {
+            depth--;
+          }
           if (depth > 0) i++;
         }
-        entries.push(`${key}: (${raw.slice(s, i).trim()})`);
+        entries.push(`${propKey}: (${raw.slice(s, i).trim()})`);
         i++;
       }
     }
@@ -74,13 +91,23 @@ function preprocessReactSource(source) {
         flushText();
         i++;
         let depth = 1;
+        let q = null;
         const s = i;
         while (i < raw.length && depth > 0) {
-          if (raw[i] === '{') depth++;
-          else if (raw[i] === '}') depth--;
+          const ch = raw[i];
+          if (q) {
+            if (ch === q && raw[i - 1] !== '\\') q = null;
+          } else if (ch === '"' || ch === "'" || ch === '`') {
+            q = ch;
+          } else if (ch === '{') {
+            depth++;
+          } else if (ch === '}') {
+            depth--;
+          }
           if (depth > 0) i++;
         }
-        const expr = raw.slice(s, i).trim();
+        const rawExpr = raw.slice(s, i).trim();
+        const expr = rawExpr.replace(/\/\*[\s\S]*?\*\//g, '').trim();
         if (expr) parts.push(`(${expr})`);
         i++;
       } else {
@@ -89,6 +116,10 @@ function preprocessReactSource(source) {
     }
     flushText();
     return parts;
+  }
+
+  function hasUntransformedJsx(str) {
+    return /<[A-Za-z]/.test(str);
   }
 
   // Scanner that transforms JSX elements inside-out safely even with arrow functions `=>` inside props
@@ -100,7 +131,7 @@ function preprocessReactSource(source) {
       const ch = str[i];
       if (quote) {
         if (ch === quote && str[i - 1] !== '\\') quote = null;
-      } else if (ch === '"' || ch === "'") {
+      } else if (ch === '"' || ch === "'" || ch === '`') {
         quote = ch;
       } else if (ch === '{') {
         braceDepth++;
@@ -117,41 +148,44 @@ function preprocessReactSource(source) {
 
   function transformAll(input) {
     let out = input;
-    for (let pass = 0; pass < 20; pass++) {
+    for (let pass = 0; pass < 30; pass++) {
       let changed = false;
       let i = 0;
       let result = '';
       while (i < out.length) {
         if (out[i] === '<' && /[A-Za-z]/.test(out[i + 1] || '')) {
           const prevChar = i > 0 ? out[i - 1] : '\n';
-          if (/[\s(:?[,=>]/.test(prevChar)) {
+          if (/[\s(:?[,=>&|{]/.test(prevChar)) {
             let nameEnd = i + 1;
             while (nameEnd < out.length && /[A-Za-z0-9_.]/.test(out[nameEnd])) nameEnd++;
             const tag = out.slice(i + 1, nameEnd);
             const openInfo = findOpeningTagEnd(out, nameEnd);
             if (openInfo) {
               const rawProps = out.slice(nameEnd, openInfo.tagEnd);
-              const tagExpr = /^[A-Z]/.test(tag) ? tag : `"${tag}"`;
-              if (openInfo.selfClosing) {
-                const token = `__JSX_NODE_${jsxNodes.length}__`;
-                jsxNodes.push(`__jsx(${tagExpr}, ${parseJsxProps(rawProps)})`);
-                result += token;
-                i = openInfo.endIdx;
-                changed = true;
-                continue;
-              }
-              const closeTag = `</${tag}>`;
-              const closeIdx = out.indexOf(closeTag, openInfo.endIdx);
-              if (closeIdx !== -1) {
-                const inner = out.slice(openInfo.endIdx, closeIdx);
-                if (!/<[A-Za-z]/.test(inner)) {
-                  const childArgs = parseJsxChildren(inner);
+              // Wait for nested JSX inside props (e.g. options={arr.map(() => <div />)}) to transform first
+              if (!hasUntransformedJsx(rawProps)) {
+                const tagExpr = /^[A-Z]/.test(tag) ? tag : `"${tag}"`;
+                if (openInfo.selfClosing) {
                   const token = `__JSX_NODE_${jsxNodes.length}__`;
-                  jsxNodes.push(`__jsx(${tagExpr}, ${parseJsxProps(rawProps)}${childArgs.length ? `, ${childArgs.join(', ')}` : ''})`);
+                  jsxNodes.push(`__jsx(${tagExpr}, ${parseJsxProps(rawProps)})`);
                   result += token;
-                  i = closeIdx + closeTag.length;
+                  i = openInfo.endIdx;
                   changed = true;
                   continue;
+                }
+                const closeTag = `</${tag}>`;
+                const closeIdx = out.indexOf(closeTag, openInfo.endIdx);
+                if (closeIdx !== -1) {
+                  const inner = out.slice(openInfo.endIdx, closeIdx);
+                  if (!hasUntransformedJsx(inner)) {
+                    const childArgs = parseJsxChildren(inner);
+                    const token = `__JSX_NODE_${jsxNodes.length}__`;
+                    jsxNodes.push(`__jsx(${tagExpr}, ${parseJsxProps(rawProps)}${childArgs.length ? `, ${childArgs.join(', ')}` : ''})`);
+                    result += token;
+                    i = closeIdx + closeTag.length;
+                    changed = true;
+                    continue;
+                  }
                 }
               }
             }
@@ -184,7 +218,7 @@ export function traceReact(code, { triggerIndex = 0 } = {}) {
   const transformed = preprocessReactSource(code);
   let ast;
   try {
-    ast = acorn.parse(transformed, { ecmaVersion: 'latest', sourceType: 'script', locations: true });
+    ast = acorn.parse(transformed, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
   } catch (err) {
     return {
       supported: true,
@@ -197,9 +231,14 @@ export function traceReact(code, { triggerIndex = 0 } = {}) {
     };
   }
 
-  // Extract component declarations and state hooks cleanly from AST + evaluate
+  // Extract component declarations (including export default / named exports)
   const components = new Map();
-  for (const node of ast.body) {
+  for (const rawNode of ast.body) {
+    const node =
+      rawNode.type === 'ExportDefaultDeclaration' || rawNode.type === 'ExportNamedDeclaration'
+        ? rawNode.declaration
+        : rawNode;
+    if (!node) continue;
     if (node.type === 'FunctionDeclaration' && node.id) {
       components.set(node.id.name, node);
     } else if (node.type === 'VariableDeclaration') {
@@ -278,6 +317,20 @@ export function traceReact(code, { triggerIndex = 0 } = {}) {
         return evalSimpleExpr(node.test, env)
           ? evalSimpleExpr(node.consequent, env)
           : evalSimpleExpr(node.alternate, env);
+      case 'LogicalExpression': {
+        const l = evalSimpleExpr(node.left, env);
+        if (node.operator === '&&') return l ? evalSimpleExpr(node.right, env) : l;
+        if (node.operator === '||') return l ? l : evalSimpleExpr(node.right, env);
+        if (node.operator === '??') return l ?? evalSimpleExpr(node.right, env);
+        return undefined;
+      }
+      case 'UnaryExpression': {
+        const v = evalSimpleExpr(node.argument, env);
+        if (node.operator === '!') return !v;
+        if (node.operator === '-') return -v;
+        if (node.operator === '+') return +v;
+        return undefined;
+      }
       case 'MemberExpression': {
         const obj = evalSimpleExpr(node.object, env);
         const prop = node.computed ? evalSimpleExpr(node.property, env) : node.property.name;
@@ -312,8 +365,15 @@ export function traceReact(code, { triggerIndex = 0 } = {}) {
             props: Object.fromEntries(
               Object.entries(props).map(([k, v]) => [k, v?.__fnNode ? '[Handler]' : v])
             ),
-            children: children.flat(),
+            children: children.flat().filter((c) => c !== null && c !== undefined && typeof c !== 'boolean'),
           };
+        }
+        // Gracefully handle calls like .map(...), useSelector(...), useDispatch()
+        if (node.callee.type === 'MemberExpression') {
+          const obj = evalSimpleExpr(node.callee.object, env);
+          const prop = node.callee.property?.name;
+          if (Array.isArray(obj) && prop === 'map') return [];
+          if (prop === 'find') return undefined;
         }
         return undefined;
       }
@@ -438,9 +498,16 @@ export function traceReact(code, { triggerIndex = 0 } = {}) {
               continue;
             }
           }
+          const val = evalSimpleExpr(decl.init, env);
           if (decl.id.type === 'Identifier') {
-            const val = evalSimpleExpr(decl.init, env);
             env.set(decl.id.name, val);
+          } else if (decl.id.type === 'ObjectPattern' && val && typeof val === 'object') {
+            for (const prop of decl.id.properties) {
+              if (prop.type === 'Property') {
+                const k = prop.key.name || prop.key.value;
+                env.set(prop.value.name, val[k]);
+              }
+            }
           }
         }
       } else if (

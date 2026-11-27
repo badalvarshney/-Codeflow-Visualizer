@@ -918,6 +918,43 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
             return allocHeap('Array', 'values', Object.values(data));
           },
         },
+        entries: {
+          __type: 'native',
+          name: 'Object.entries',
+          fn: (o) => {
+            const data = isHeapObject(o) ? heapMap.get(o.__heapId)?.data || {} : o || {};
+            return allocHeap(
+              'Array',
+              'entries',
+              Object.entries(data).map(([k, v]) => allocHeap('Array', 'entry', [k, v]))
+            );
+          },
+        },
+        fromEntries: {
+          __type: 'native',
+          name: 'Object.fromEntries',
+          fn: (arr) => {
+            const rawList = isHeapObject(arr) ? heapMap.get(arr.__heapId)?.data || [] : Array.isArray(arr) ? arr : [];
+            const obj = {};
+            for (const pair of rawList) {
+              const p = isHeapObject(pair) ? heapMap.get(pair.__heapId)?.data || [] : pair;
+              if (Array.isArray(p) && p.length >= 2) obj[p[0]] = p[1];
+            }
+            return allocHeap('Object', 'Object', obj);
+          },
+        },
+        assign: {
+          __type: 'native',
+          name: 'Object.assign',
+          fn: (target, ...sources) => {
+            const tData = isHeapObject(target) ? heapMap.get(target.__heapId)?.data || {} : target || {};
+            for (const s of sources) {
+              const sData = isHeapObject(s) ? heapMap.get(s.__heapId)?.data || {} : s || {};
+              Object.assign(tData, sData);
+            }
+            return target;
+          },
+        },
       };
     }
     if (name === 'Array') {

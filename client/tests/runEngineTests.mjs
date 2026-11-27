@@ -261,4 +261,33 @@ assert.equal(nodeReport.error, null);
 assert.ok(nodeReport.imports.includes('express'));
 assert.ok(nodeReport.stepsGenerated >= 5);
 
-console.log('All 13 execution engine & adapter tests passed.');
+// 14. Full React .jsx file with multi-line imports, export default, and JSX inside props
+const fullReactFile = `
+import React from 'react';
+import {
+  Button,
+  Tooltip,
+} from 'antd';
+import { Compass } from 'lucide-react';
+
+export default function NavBar({ title }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <header>
+      <Tooltip title="Explore">
+        <Button icon={<Compass size={14} />} onClick={() => setOpen(true)}>
+          {title}
+        </Button>
+      </Tooltip>
+    </header>
+  );
+}
+`;
+assert.equal(detectTechFromFile('NavBar.jsx', fullReactFile, 'javascript'), 'react');
+const reactReport = analyzeCodeFile({ filename: 'NavBar.jsx', code: fullReactFile, techId: 'react' });
+assert.equal(reactReport.status, 'pass');
+assert.equal(reactReport.error, null);
+assert.ok(reactReport.imports.includes('antd'));
+assert.ok(reactReport.stepsGenerated >= 3);
+
+console.log('All 14 execution engine & adapter tests passed.');
