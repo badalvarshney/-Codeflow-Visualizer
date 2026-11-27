@@ -2,8 +2,8 @@ import React from 'react';
 
 /**
  * Theme-aware Visualization Panel Card.
- * Renders the signature bright yellow panels for JavaScript (and dynamically adapts
- * for React, Python, Node.js, PHP, Java, SQL, etc.) with crisp separation and clean typography.
+ * Features a crisp top accent bar, vibrant header tint, and clean high-contrast body
+ * so both Light and Dark modes feel sharp, structured, and easy to scan.
  */
 export default function PanelCard({
   title,
@@ -12,54 +12,60 @@ export default function PanelCard({
   icon,
   theme,
   tinted = true,
+  isActive = false,
   className = '',
   headerRight = null,
   children,
 }) {
   const bg = tinted ? theme.activePanelBg : theme.surfaceBg;
-  const border = tinted ? theme.activePanelBorder : theme.borderColor;
+  const border = isActive ? theme.actionBlue : tinted ? theme.activePanelBorder : theme.borderColor;
+  const headerBg = tinted ? theme.activePanelBgAlt : theme.surfaceSubtle;
 
   return (
     <section
-      className={`rounded-xl border transition-colors duration-200 flex flex-col overflow-hidden ${className}`}
+      className={`rounded-xl border transition-all duration-200 flex flex-col overflow-hidden ${className}`}
       style={{
         backgroundColor: bg,
         borderColor: border,
+        borderTopWidth: '3px',
+        borderTopColor: isActive ? theme.actionBlue : tinted ? theme.accent : theme.borderColor,
+        boxShadow: isActive ? `0 0 0 2px ${theme.actionBlue}33` : 'none',
       }}
     >
       <header
-        className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b"
+        className="px-3 py-2 flex items-center justify-between gap-2 border-b"
         style={{
           borderColor: tinted ? `${border}55` : theme.borderColor,
-          backgroundColor: tinted ? `${theme.activePanelBgAlt}88` : theme.surfaceSubtle,
+          backgroundColor: headerBg,
         }}
       >
         <div className="flex items-center gap-2 min-w-0">
           {icon && (
-            <span className="shrink-0" style={{ color: theme.activeAccentText }}>
+            <span className="shrink-0 flex items-center" style={{ color: theme.activeAccentText }}>
               {icon}
             </span>
           )}
           <div className="min-w-0">
             <h3
-              className="m-0 text-xs sm:text-[13px] font-bold uppercase tracking-wide truncate"
+              className="m-0 text-xs font-bold tracking-tight leading-tight truncate"
               style={{ color: theme.textPrimary }}
+              title={title}
             >
               {title}
             </h3>
             {subtitle && (
-              <p className="m-0 text-[11px] truncate" style={{ color: theme.textSecondary }}>
+              <p className="m-0 text-[10.5px] leading-tight truncate mt-0.5" style={{ color: theme.textSecondary }}>
                 {subtitle}
               </p>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {badge !== undefined && badge !== null && (
             <span
-              className="px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono"
+              className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold font-mono"
               style={{
-                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(17,24,39,0.08)',
+                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)',
                 color: theme.textPrimary,
               }}
             >
@@ -69,7 +75,7 @@ export default function PanelCard({
           {headerRight}
         </div>
       </header>
-      <div className="p-3 flex-1 overflow-auto">{children}</div>
+      <div className="p-2.5 flex-1 overflow-auto">{children}</div>
     </section>
   );
 }

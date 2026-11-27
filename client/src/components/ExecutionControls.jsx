@@ -8,6 +8,7 @@ import {
   RotateCcw,
   FastForward,
   Lightbulb,
+  ArrowRight,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -19,6 +20,7 @@ import {
   setPlaybackSpeed,
   setStepIndex,
 } from '../store/visualizerSlice.js';
+import { NARRATOR_LABELS } from '../i18n/explanations.js';
 
 export default function ExecutionControls({ theme }) {
   const dispatch = useDispatch();
@@ -28,10 +30,13 @@ export default function ExecutionControls({ theme }) {
     isPlaying,
     playbackSpeedMs,
     isSupportedEngine,
+    explanationLang,
   } = useSelector((s) => s.visualizer);
 
   const currentStep = steps[currentStepIndex] || null;
   const totalSteps = steps.length;
+  const labels = NARRATOR_LABELS[explanationLang] || NARRATOR_LABELS.en;
+  const flow = currentStep?.flow || null;
 
   // Auto-play timer
   useEffect(() => {
@@ -70,7 +75,7 @@ export default function ExecutionControls({ theme }) {
 
   return (
     <div
-      className="rounded-xl border p-3 space-y-2.5"
+      className="rounded-xl border p-3 space-y-2"
       style={{
         backgroundColor: theme.surfaceBg,
         borderColor: theme.borderColor,
@@ -164,27 +169,61 @@ export default function ExecutionControls({ theme }) {
         </div>
       )}
 
-      {/* Plain-language Step Explanation Banner */}
+      {/* Step-by-Step Narrative: Where (From -> To), What, How & Why */}
       <div
-        className="rounded-lg border px-3 py-2 flex items-start gap-2.5 text-xs sm:text-sm"
+        className="rounded-lg border px-3 py-2 space-y-1.5 text-xs"
         style={{
           backgroundColor: theme.activePanelBg,
           borderColor: theme.activePanelBorder,
           color: theme.textPrimary,
         }}
       >
-        <Lightbulb size={16} className="shrink-0 mt-0.5" style={{ color: theme.activeAccentText }} />
-        <div className="min-w-0">
-          <span className="font-bold mr-1.5">
-            {currentStep ? `[Step ${currentStepIndex + 1}]` : '[Ready]'}
-          </span>
-          <span>
-            {currentStep?.explanation ||
-              (isSupportedEngine
-                ? 'Press "Run & Trace" or "Next Step" to step through code execution.'
-                : 'Select a Live Engine technology or explore planned architecture topics below.')}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2 min-w-0">
+            <Lightbulb size={15} className="shrink-0 mt-0.5" style={{ color: theme.activeAccentText }} />
+            <div className="text-xs sm:text-[13px] leading-snug">
+              <strong className="mr-1.5">
+                {currentStep ? `[Step ${currentStepIndex + 1}]` : '[Ready]'}
+              </strong>
+              <span>{flow?.what || currentStep?.explanation || 'Press "Run & Trace" or "Next Step" to begin.'}</span>
+            </div>
+          </div>
+
+          {flow && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-md border font-mono text-[11px] shrink-0"
+              style={{
+                backgroundColor: theme.isDark ? '#141922' : '#FFFFFF',
+                borderColor: theme.borderColor,
+              }}
+            >
+              <span className="font-bold" style={{ color: theme.activeAccentText }}>
+                {labels.path}:
+              </span>
+              <span style={{ color: theme.textSecondary }}>{flow.from}</span>
+              <ArrowRight size={11} style={{ color: theme.actionBlue }} />
+              <span className="font-semibold" style={{ color: theme.actionBlue }}>
+                {flow.to}
+              </span>
+            </div>
+          )}
         </div>
+
+        {flow && (flow.how || flow.why) && (
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1.5 border-t text-[11.5px]"
+            style={{ borderColor: `${theme.activePanelBorder}66`, color: theme.textSecondary }}
+          >
+            <div>
+              <strong style={{ color: theme.textPrimary }}>{labels.how}: </strong>
+              <span>{flow.how}</span>
+            </div>
+            <div>
+              <strong style={{ color: theme.textPrimary }}>{labels.why}: </strong>
+              <span>{flow.why}</span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

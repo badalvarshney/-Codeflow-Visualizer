@@ -204,6 +204,25 @@ assert.equal(jsReg.steps[jsReg.steps.length - 1].console[0].text, 'Ada undefined
 // Verify all trace steps are plain JSON-serializable for Redux Toolkit
 assert.doesNotThrow(() => JSON.stringify(jsAsync.steps));
 
+// 12. Multilingual step flow narration (Hinglish & English From -> To, How, Why)
+const hinglishTrace = runVisualizationTrace({
+  techId: 'javascript',
+  explanationLang: 'hinglish',
+  code: `
+function add(a, b) {
+  return a + b;
+}
+const ans = add(2, 3);
+`,
+});
+const callStep = hinglishTrace.steps.find((s) => s.explanationKey === 'callFn');
+assert.ok(callStep);
+assert.match(callStep.explanation, /Call Stack/);
+assert.ok(callStep.flow.from);
+assert.ok(callStep.flow.to.includes('add()'));
+assert.ok(callStep.flow.how.length > 0);
+assert.ok(callStep.flow.why.length > 0);
+
 // Verify try/finally propagates errors when no catch block exists
 const tryFinallyTrace = runVisualizationTrace({
   techId: 'javascript',

@@ -198,6 +198,12 @@ export default function CodeEditorPanel({ tech, theme, onOpenExamples }) {
           <Tooltip title="Format Code">
             <Button size="small" icon={<Wand2 size={13} />} onClick={handleFormat} />
           </Tooltip>
+          <Tooltip title="Reset Code">
+            <Button size="small" icon={<RotateCcw size={13} />} onClick={() => dispatch(resetWorkspace())} />
+          </Tooltip>
+
+          <span className="w-px h-4 mx-0.5 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
+
           <Tooltip title="Copy Code">
             <Button size="small" icon={<Copy size={13} />} onClick={handleCopy} />
           </Tooltip>
@@ -207,9 +213,9 @@ export default function CodeEditorPanel({ tech, theme, onOpenExamples }) {
           <Tooltip title="Download File">
             <Button size="small" icon={<Download size={13} />} onClick={handleDownload} />
           </Tooltip>
-          <Tooltip title="Reset Code">
-            <Button size="small" icon={<RotateCcw size={13} />} onClick={() => dispatch(resetWorkspace())} />
-          </Tooltip>
+
+          <span className="w-px h-4 mx-0.5 bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
+
           {tech.id === 'javascript' && (
             <Tooltip title="Verify in isolated server Node Worker sandbox">
               <Button

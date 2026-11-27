@@ -1,13 +1,19 @@
 /**
- * Multilingual-ready explanation dictionary.
- * Execution engines emit structured keys or readable fallback templates so
- * additional locales (es, hi, fr, etc.) can translate step explanations cleanly.
+ * Multilingual explanation dictionary & UI labels for CodeFlow Visualizer.
+ * Supports English (en), Hinglish (hinglish), Hindi (hi), and Español (es).
  */
 
 export const SUPPORTED_EXPLANATION_LANGUAGES = [
   { id: 'en', label: 'English' },
-  { id: 'es', label: 'Español (Preview)' },
+  { id: 'hinglish', label: 'Hinglish' },
+  { id: 'es', label: 'Español' },
 ];
+
+export const NARRATOR_LABELS = {
+  en: { path: 'Flow', how: 'How', why: 'Why', start: 'Program Start', line: 'Line' },
+  hinglish: { path: 'Kaha se Kaha', how: 'Kese', why: 'Kyu', start: 'Program Start', line: 'Line' },
+  es: { path: 'Flujo', how: 'Cómo', why: 'Por qué', start: 'Inicio', line: 'Línea' },
+};
 
 const MESSAGES = {
   en: {
@@ -25,6 +31,22 @@ const MESSAGES = {
     eventLoopMacro: 'Event Loop: Microtask Queue is empty — dequeuing "{name}" from Task Queue onto Call Stack.',
     branchTaken: 'Evaluated condition ({cond}) as {result}: taking the {branch} branch.',
     loopCheck: 'Loop condition ({cond}) evaluated to {result}.',
+  },
+  hinglish: {
+    programStart: 'Execution shuru hua: Global Execution Context bana aur function/var declarations hoist hue.',
+    programEnd: 'Execution complete: Call Stack aur saari queues ab khaali hain.',
+    declareVar: '{kind} variable "{name}" declare hua aur initial value {value} set hui.',
+    assignVar: 'Variable "{name}" ki value update hokar {value} ho gayi.',
+    callFn: 'Function "{name}({args})" call hua: Call Stack par ek naya Function Execution Context push hua.',
+    returnFn: 'Function "{name}" ne {value} return kiya aur uska frame Call Stack se pop (hat) gaya.',
+    consoleOut: 'Console ({level}) par output print hua: {text}.',
+    scheduleTimeout: 'setTimeout callback ko Web APIs mein register kiya gaya ({delay}ms timer).',
+    moveMacrotask: 'Timer complete hua: Web APIs ne callback "{name}" ko Task (Macrotask) Queue mein bhej diya.',
+    queueMicrotask: 'Promise/Microtask "{name}" ko priority Microtask Queue mein add kiya gaya.',
+    eventLoopMicro: 'Event Loop: Call Stack khaali hai — pehle Microtask Queue se "{name}" ko Call Stack par bheja ja raha hai.',
+    eventLoopMacro: 'Event Loop: Microtask Queue khaali hai — ab Task Queue se "{name}" ko Call Stack par laaya ja raha hai.',
+    branchTaken: 'Condition ({cond}) check hokar {result} aayi: ab {branch} branch chalegi.',
+    loopCheck: 'Loop condition ({cond}) {result} evaluate hui — loop body chal rahi hai.',
   },
   es: {
     programStart: 'Ejecución iniciada: se creó el Contexto de Ejecución Global.',

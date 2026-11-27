@@ -46,6 +46,7 @@ const initialState = {
     showHexAddresses: true,
     autoRunOnExampleLoad: true,
     editorFontSize: 13.5,
+    buttonColorPreset: 'tech',
   },
 };
 

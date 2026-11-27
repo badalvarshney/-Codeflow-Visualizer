@@ -8,6 +8,7 @@ import {
   setActiveView,
 } from '../store/visualizerSlice.js';
 import { TECH_MAP } from '../registry/technologies.js';
+import { BUTTON_COLOR_PRESETS } from '../themes/themeConfig.js';
 
 export function SettingsModal({ open, onClose, theme }) {
   const dispatch = useDispatch();
@@ -32,6 +33,37 @@ export function SettingsModal({ open, onClose, theme }) {
               checked={settings.showHexAddresses}
               onChange={(v) => dispatch(updateSettings({ showHexAddresses: v }))}
             />
+          </div>
+
+          <div>
+            <div className="font-semibold text-sm mb-2" style={{ color: theme.textPrimary }}>
+              Primary Button Accent Color
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {BUTTON_COLOR_PRESETS.map((preset) => {
+                const active = (settings.buttonColorPreset || 'tech') === preset.id;
+                const dotColor = preset.color || theme.accentStrong;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => dispatch(updateSettings({ buttonColorPreset: preset.id }))}
+                    className="px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer flex items-center gap-2 transition-all"
+                    style={{
+                      backgroundColor: active ? theme.activePanelBg : theme.surfaceSubtle,
+                      borderColor: active ? theme.actionBlue : theme.borderColor,
+                      color: theme.textPrimary,
+                    }}
+                  >
+                    <span
+                      className="w-3 h-3 rounded-full shrink-0 border border-black/15"
+                      style={{ backgroundColor: dotColor }}
+                    />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>

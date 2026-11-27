@@ -33,7 +33,7 @@ export default function HeaderBar({
 
   return (
     <header
-      className="sticky top-0 z-30 border-b px-3 sm:px-5 py-2.5 transition-colors"
+      className="sticky top-0 z-30 border-b px-3 sm:px-5 py-2 transition-colors"
       style={{
         backgroundColor: theme.surfaceBg,
         borderColor: theme.borderColor,
@@ -119,16 +119,16 @@ export default function HeaderBar({
           />
 
           {/* Explanation Language Selector */}
-          <Tooltip title="Explanation Language">
+          <Tooltip title="Explanation Language (English / Hinglish / Español)">
             <Select
               value={explanationLang}
               onChange={(val) => dispatch(setExplanationLang(val))}
-              className="w-[105px] hidden md:block"
+              className="w-[112px] sm:w-[126px]"
               size="middle"
               suffixIcon={<Languages size={13} />}
               options={SUPPORTED_EXPLANATION_LANGUAGES.map((l) => ({
                 value: l.id,
-                label: <span className="text-xs">{l.label}</span>,
+                label: <span className="text-xs font-medium">{l.label}</span>,
               }))}
             />
           </Tooltip>

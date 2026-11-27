@@ -7,6 +7,7 @@ import { tracePhp } from './php/phpTracer.js';
 import { traceSql } from './sql/sqlTracer.js';
 import { traceCompiledOop } from './compiled/compiledTracer.js';
 import { traceHtml5, traceCss3 } from './web/webTracer.js';
+import { enrichStepsWithNarration } from '../i18n/stepNarrator.js';
 
 /**
  * Central Execution Adapter Registry.
@@ -14,26 +15,36 @@ import { traceHtml5, traceCss3 } from './web/webTracer.js';
  */
 export function runVisualizationTrace({ techId, code, explanationLang = 'en', triggerIndex = 0 }) {
   const tech = getTechById(techId);
+  let result;
 
   switch (tech.adapterId) {
     case 'javascript':
-      return traceJavaScript(code, { explanationLang });
+      result = traceJavaScript(code, { explanationLang });
+      break;
     case 'nodejs':
-      return traceNodeJs(code, { explanationLang });
+      result = traceNodeJs(code, { explanationLang });
+      break;
     case 'react':
-      return traceReact(code, { triggerIndex });
+      result = traceReact(code, { triggerIndex });
+      break;
     case 'python':
-      return tracePython(code);
+      result = tracePython(code);
+      break;
     case 'php':
-      return tracePhp(code);
+      result = tracePhp(code);
+      break;
     case 'sql':
-      return traceSql(code);
+      result = traceSql(code);
+      break;
     case 'compiled-oop':
-      return traceCompiledOop(code, tech.id);
+      result = traceCompiledOop(code, tech.id);
+      break;
     case 'html5':
-      return traceHtml5(code);
+      result = traceHtml5(code);
+      break;
     case 'css3':
-      return traceCss3(code);
+      result = traceCss3(code);
+      break;
     default:
       return {
         supported: false,
@@ -43,4 +54,9 @@ export function runVisualizationTrace({ techId, code, explanationLang = 'en', tr
         error: null,
       };
   }
+
+  return {
+    ...result,
+    steps: enrichStepsWithNarration(result.steps || [], { techId: tech.id, explanationLang }),
+  };
 }
