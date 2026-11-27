@@ -1,8 +1,8 @@
 import * as acorn from 'acorn';
 import { formatExplanation } from '../../i18n/explanations.js';
 
-const MAX_STEPS = 500;
-const MAX_ITERATIONS = 1000;
+const MAX_STEPS = 1500;
+const MAX_ITERATIONS = 3000;
 
 class ReturnSignal {
   constructor(value) {
@@ -29,7 +29,7 @@ function createFormatter(heapMap) {
     if (val === null) return 'null';
     if (typeof val === 'string') return depth === 0 ? `"${val}"` : `"${val}"`;
     if (typeof val === 'number' || typeof val === 'boolean') return String(val);
-    if (val && val.__type === 'function') {
+    if (val && (val.__type === 'function' || val.__type === 'native')) {
       return `ƒ ${val.name || 'anonymous'}()`;
     }
     if (val && val.__type === 'promise') {
@@ -47,13 +47,17 @@ function createFormatter(heapMap) {
         .map(([k, v]) => `${k}: ${formatVal(v, depth + 1)}`);
       return `{ ${pairs.join(', ')}${Object.keys(entry.data).length > 5 ? ', ...' : ''} }`;
     }
-    return String(val);
+    try {
+      return typeof val === 'object' ? `{ ${Object.keys(val).slice(0, 4).join(', ')} }` : String(val);
+    } catch {
+      return '[Object]';
+    }
   }
   return formatVal;
 }
 
 function cloneValueSnapshot(val, heapMap, formatVal) {
-  if (val && val.__type === 'function') {
+  if (val && (val.__type === 'function' || val.__type === 'native')) {
     return {
       display: `ƒ ${val.name || 'anonymous'}()`,
       type: 'function',
@@ -77,7 +81,7 @@ function cloneValueSnapshot(val, heapMap, formatVal) {
   }
   if (val === null) return { display: 'null', type: 'null', heapRef: null };
   return {
-    display: typeof val === 'string' ? `"${val}"` : String(val),
+    display: typeof val === 'string' ? `"${val}"` : formatVal(val, 0),
     type: typeof val,
     heapRef: null,
   };
@@ -96,17 +100,25 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
       sourceType: 'script',
       locations: true,
     });
-  } catch (err) {
-    return {
-      supported: true,
-      steps: [],
-      error: {
-        name: 'SyntaxError',
-        message: err.message,
-        line: err.loc?.line || 1,
-        column: err.loc?.column || 0,
-      },
-    };
+  } catch (scriptErr) {
+    try {
+      ast = acorn.parse(code, {
+        ecmaVersion: 'latest',
+        sourceType: 'module',
+        locations: true,
+      });
+    } catch (err) {
+      return {
+        supported: true,
+        steps: [],
+        error: {
+          name: 'SyntaxError',
+          message: err.message || scriptErr.message,
+          line: err.loc?.line || 1,
+          column: err.loc?.column || 0,
+        },
+      };
+    }
   }
 
   let heapCounter = 0x1000;
@@ -862,6 +874,16 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
           name: 'console.info',
           __consoleLevel: 'info',
         },
+        dir: {
+          __type: 'native',
+          name: 'console.dir',
+          __consoleLevel: 'info',
+        },
+        table: {
+          __type: 'native',
+          name: 'console.table',
+          __consoleLevel: 'log',
+        },
       };
     }
     if (name === 'Math') {
@@ -874,6 +896,7 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
         abs: { __type: 'native', name: 'Math.abs', fn: Math.abs },
         sqrt: { __type: 'native', name: 'Math.sqrt', fn: Math.sqrt },
         pow: { __type: 'native', name: 'Math.pow', fn: Math.pow },
+        random: { __type: 'native', name: 'Math.random', fn: Math.random },
         PI: Math.PI,
       };
     }
@@ -897,6 +920,42 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
         },
       };
     }
+    if (name === 'Array') {
+      return {
+        __type: 'native',
+        name: 'Array',
+        isArray: {
+          __type: 'native',
+          name: 'Array.isArray',
+          fn: (v) => isHeapObject(v) && heapMap.get(v.__heapId)?.kind === 'Array',
+        },
+        from: {
+          __type: 'native',
+          name: 'Array.from',
+          fn: (v) => allocHeap('Array', 'Array.from', Array.isArray(v) ? [...v] : typeof v === 'string' ? [...v] : []),
+        },
+        fn: (...items) => allocHeap('Array', 'Array', items),
+      };
+    }
+    if (name === 'String') {
+      return { __type: 'native', name: 'String', fn: (v) => (isHeapObject(v) ? formatVal(v, 0) : String(v)) };
+    }
+    if (name === 'Number') {
+      return { __type: 'native', name: 'Number', fn: (v) => Number(v) };
+    }
+    if (name === 'Boolean') {
+      return { __type: 'native', name: 'Boolean', fn: (v) => Boolean(v) };
+    }
+    if (name === 'parseInt') return { __type: 'native', name: 'parseInt', fn: parseInt };
+    if (name === 'parseFloat') return { __type: 'native', name: 'parseFloat', fn: parseFloat };
+    if (name === 'isNaN') return { __type: 'native', name: 'isNaN', fn: isNaN };
+    if (name === 'isFinite') return { __type: 'native', name: 'isFinite', fn: isFinite };
+    if (name === 'Date') {
+      return Object.assign(
+        { __type: 'native', name: 'Date', fn: () => new Date().toISOString() },
+        { now: { __type: 'native', name: 'Date.now', fn: () => Date.now() } }
+      );
+    }
     if (name === 'Promise') {
       return {
         resolve: {
@@ -918,13 +977,52 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
           name: 'JSON.stringify',
           fn: (v) => formatVal(v, 0),
         },
+        parse: {
+          __type: 'native',
+          name: 'JSON.parse',
+          fn: (s) => {
+            const parsed = JSON.parse(String(s));
+            return Array.isArray(parsed)
+              ? allocHeap('Array', 'JSON', parsed)
+              : parsed && typeof parsed === 'object'
+              ? allocHeap('Object', 'JSON', parsed)
+              : parsed;
+          },
+        },
       };
     }
-    if (name === 'setTimeout') {
-      return { __type: 'native', name: 'setTimeout', __isSetTimeout: true };
+    if (name === 'setTimeout' || name === 'setInterval') {
+      return { __type: 'native', name, __isSetTimeout: true };
+    }
+    if (name === 'clearTimeout' || name === 'clearInterval') {
+      return { __type: 'native', name, fn: () => undefined };
     }
     if (name === 'queueMicrotask') {
       return { __type: 'native', name: 'queueMicrotask', __isQueueMicrotask: true };
+    }
+    if (name === 'fetch') {
+      return {
+        __type: 'native',
+        name: 'fetch',
+        fn: (url = '/api') => {
+          const mockRes = allocHeap('Object', 'Response', {
+            ok: true,
+            status: 200,
+            url: String(url),
+            json: {
+              __type: 'native',
+              name: 'res.json',
+              fn: () => createPromiseObj('fulfilled', allocHeap('Object', 'Data', { ok: true, url: String(url) })),
+            },
+            text: {
+              __type: 'native',
+              name: 'res.text',
+              fn: () => createPromiseObj('fulfilled', `OK (${url})`),
+            },
+          });
+          return createPromiseObj('fulfilled', mockRes);
+        },
+      };
     }
     if (name === 'Error') {
       return {
@@ -934,7 +1032,7 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
       };
     }
     if (runtimeExtras && name in runtimeExtras) {
-      return runtimeExtras[name]({ allocHeap, createPromiseObj, webApis, taskQueue, microtaskQueue, recordStep, formatVal, invokeUserFunction });
+      return runtimeExtras[name]({ allocHeap, createPromiseObj, webApis, taskQueue, microtaskQueue, recordStep, formatVal, invokeUserFunction, consoleLogs });
     }
     return undefined;
   }
@@ -1286,6 +1384,57 @@ export function traceJavaScript(code, { explanationLang = 'en', runtimeExtras = 
     switch (node.type) {
       case 'EmptyStatement':
         return;
+
+      case 'ImportDeclaration': {
+        const modName = node.source?.value || 'module';
+        const resolver = runtimeExtras?.__resolveImport
+          ? runtimeExtras.__resolveImport({
+              allocHeap,
+              createPromiseObj,
+              webApis,
+              taskQueue,
+              microtaskQueue,
+              recordStep,
+              formatVal,
+              invokeUserFunction,
+              consoleLogs,
+            })
+          : null;
+        const modVal = resolver?.fn ? resolver.fn(modName) : {};
+        for (const spec of node.specifiers || []) {
+          const localName = spec.local?.name;
+          if (!localName) continue;
+          const imported =
+            spec.type === 'ImportSpecifier' && modVal && spec.imported?.name in modVal
+              ? modVal[spec.imported.name]
+              : modVal;
+          scope.bindings.set(localName, { kind: 'import', value: imported });
+        }
+        recordStep(
+          node,
+          `import "${modName}"`,
+          'declareVar',
+          { kind: 'import', name: modName, value: `module("${modName}")` },
+          `Imported bindings from "${modName}".`
+        );
+        return;
+      }
+
+      case 'ExportNamedDeclaration': {
+        if (node.declaration) execStatement(node.declaration, scope);
+        return;
+      }
+
+      case 'ExportDefaultDeclaration': {
+        if (node.declaration) {
+          if (node.declaration.type === 'FunctionDeclaration' || node.declaration.type === 'ClassDeclaration') {
+            execStatement(node.declaration, scope);
+          } else {
+            evalExpr(node.declaration, scope);
+          }
+        }
+        return;
+      }
 
       case 'BlockStatement': {
         const blockScope = {

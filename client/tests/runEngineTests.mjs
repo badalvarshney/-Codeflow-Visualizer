@@ -237,4 +237,28 @@ try {
 });
 assert.ok(tryFinallyTrace.error !== null);
 
-console.log('All 12 execution engine & adapter tests passed.');
+// 13. Full Node.js Express + ES module import + stubbed local module file
+import { analyzeCodeFile, detectTechFromFile } from '../src/utils/fileChecker.js';
+
+const fullNodeFile = `
+import express from 'express';
+const path = require('path');
+const customHelper = require('./utils/helper');
+
+const app = express();
+app.use(express.json());
+app.get('/api/ping', (req, res) => {
+  res.json({ ok: true, dir: path.basename(__dirname) });
+});
+app.listen(4000, () => {
+  console.log('Server started on 4000');
+});
+`;
+assert.equal(detectTechFromFile('server.js', fullNodeFile, 'javascript'), 'nodejs');
+const nodeReport = analyzeCodeFile({ filename: 'server.js', code: fullNodeFile, techId: 'nodejs' });
+assert.equal(nodeReport.status, 'pass');
+assert.equal(nodeReport.error, null);
+assert.ok(nodeReport.imports.includes('express'));
+assert.ok(nodeReport.stepsGenerated >= 5);
+
+console.log('All 13 execution engine & adapter tests passed.');
